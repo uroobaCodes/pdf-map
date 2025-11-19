@@ -2,7 +2,8 @@ import { createBrowserRouter } from "react-router-dom";
 import Intro from "@/pages/intro/Intro";
 import Login from "@/pages/login/Login";
 import MainLayout from "./layout/MainLayout";
-import Dashboard from "@/pages/dashboard/Dashboard";
+import DashboardLayout from "./components/general/DashboardLayout";
+import DashboardPage from "./pages/dashboard/Dashboard";
 
 export const router = createBrowserRouter([
   {
@@ -18,7 +19,11 @@ export const router = createBrowserRouter([
       },
       {
         path: "/dashboard",
-        element: <Dashboard />,
+        element: (
+          <DashboardLayout>
+            <DashboardPage />
+          </DashboardLayout>
+        ),
       },
     ],
   },

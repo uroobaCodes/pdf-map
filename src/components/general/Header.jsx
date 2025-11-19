@@ -3,7 +3,7 @@ import DarkModeToggle from "../general/DarkModeToggle";
 import { Link } from "react-router-dom";
 export default function Header() {
   return (
-    <header className="bg-gray-900 text-white flex h-20 w-full items-center justify-between px-6">
+    <header className="flex h-20 w-full items-center justify-between px-6">
       <Link to="/">
         {" "}
         <h1 className="text-2xl font-bold">PDF Manager</h1>
