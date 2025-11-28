@@ -8,39 +8,39 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
+// import { supabase } from "@/lib/supabase";
 import { useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/store/AuthStore";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+
   const navigate = useNavigate();
+  const signIn = useAuthStore((s) => s.signIn);
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    setError(null); // Clear previous errors
     setIsLoading(true);
-    setError(null);
 
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+    const email = e.target.email.value;
+    const password = e.target.password.value;
 
-      if (error) throw error;
+    const { error } = await signIn(email, password);
+    setIsLoading(false);
 
+    if (!error) {
       navigate("/dashboard");
-    } catch (err) {
-      setError(err.message || "An error occurred");
-    } finally {
-      setIsLoading(false);
+    } else {
+      setError(error.message);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
+    <div className="flex min-h-screen items-center justify-center">
       <form
         className="w-full max-w-md flex flex-col gap-6"
         onSubmit={handleLogin}

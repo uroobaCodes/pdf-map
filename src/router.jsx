@@ -2,7 +2,10 @@ import { createBrowserRouter } from "react-router-dom";
 import Intro from "@/pages/intro/Intro";
 import Login from "@/pages/login/Login";
 import MainLayout from "./layout/MainLayout";
-import Dashboard from "@/pages/dashboard/Dashboard";
+import DashboardLayout from "./components/general/DashboardLayout";
+import DashboardPage from "./pages/dashboard/Dashboard";
+import ProtectedRoute from "./components/specific/ProtectedRoute";
+import FormBuilderPage from "./pages/formbuilder/FormBuilder";
 
 export const router = createBrowserRouter([
   {
@@ -18,7 +21,17 @@ export const router = createBrowserRouter([
       },
       {
         path: "/dashboard",
-        element: <Dashboard />,
+        element: (
+          <ProtectedRoute>
+            <DashboardLayout>
+              <DashboardPage />
+            </DashboardLayout>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/form-builder/:mappingId",
+        element: <FormBuilderPage />,
       },
     ],
   },
