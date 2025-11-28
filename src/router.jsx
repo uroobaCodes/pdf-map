@@ -4,6 +4,8 @@ import Login from "@/pages/login/Login";
 import MainLayout from "./layout/MainLayout";
 import DashboardLayout from "./components/general/DashboardLayout";
 import DashboardPage from "./pages/dashboard/Dashboard";
+import ProtectedRoute from "./components/specific/ProtectedRoute";
+import FormBuilderPage from "./pages/formbuilder/FormBuilder";
 
 export const router = createBrowserRouter([
   {
@@ -20,10 +22,16 @@ export const router = createBrowserRouter([
       {
         path: "/dashboard",
         element: (
-          <DashboardLayout>
-            <DashboardPage />
-          </DashboardLayout>
+          <ProtectedRoute>
+            <DashboardLayout>
+              <DashboardPage />
+            </DashboardLayout>
+          </ProtectedRoute>
         ),
+      },
+      {
+        path: "/form-builder/:mappingId",
+        element: <FormBuilderPage />,
       },
     ],
   },

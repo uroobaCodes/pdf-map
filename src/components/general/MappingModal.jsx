@@ -1,56 +1,42 @@
-import * as React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { usePdfStore } from "@/store/PDFStore";
+import { useModalStore } from "@/store/ModalStore";
+import ModalSplitMode from "../specific/SplitMode";
+import SingleMode from "../specific/SingleMode";
 
-export default function MappingModal({ open, onOpenChange, fieldName }) {
-  const [customName, setCustomName] = React.useState("");
-  const setFieldMapping = usePdfStore((state) => state.setFieldMapping);
-  const getCustomName = usePdfStore((state) => state.getCustomName);
-
-  // Load existing custom name if it exists
-  React.useEffect(() => {
-    if (!fieldName) return;
-    const existing = getCustomName(fieldName) || "";
-    setCustomName(existing);
-  }, [fieldName, getCustomName]);
-
-  const handleSave = () => {
-    if (!fieldName) return;
-    setFieldMapping(fieldName, customName);
-    onOpenChange(false);
-  };
+export default function ModeSelectionPanel() {
+  const { mode, setMode } = useModalStore();
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Map PDF Field</DialogTitle>
-          <DialogDescription>
-            Original field: <span className="font-semibold">{fieldName}</span>
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="mt-4 flex flex-col gap-3">
-          <input
-            type="text"
-            className="border rounded px-3 py-2"
-            placeholder="Enter custom field name"
-            value={customName}
-            onChange={(e) => setCustomName(e.target.value)}
-          />
-          <Button onClick={handleSave} className="self-end">
-            Save
+    <Card className="fixed right-0 top-0 h-full w-96 border-l-2 border-amber-400 bg-slate-400 p-4 overflow-auto shadow-lg">
+      <CardHeader className="flex flex-col gap-2">
+        {/* Back button: only show if a mode is selected */}
+        {mode !== null && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setMode(null)}
+            className="self-start"
+          >
+            ← Back
           </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        )}
+        <CardTitle>Map Fields</CardTitle>
+      </CardHeader>
+
+      <CardContent>
+        {/* Mode selection */}
+        {mode === null && (
+          <div className="flex gap-4 mt-2 justify-center">
+            <Button onClick={() => setMode("single")}>Single Field</Button>
+            <Button onClick={() => setMode("split")}>Split Field</Button>
+          </div>
+        )}
+
+        {/* Mode-specific content */}
+        {mode === "single" && <SingleMode />}
+        {mode === "split" && <ModalSplitMode />}
+      </CardContent>
+    </Card>
   );
 }

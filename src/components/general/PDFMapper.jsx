@@ -1,27 +1,37 @@
 import { usePdfStore } from "@/store/PDFStore";
+import { useModalStore } from "@/store/ModalStore";
 import MappingModal from "./MappingModal";
 import { Button } from "../ui/button";
 import { useState, useEffect, useCallback } from "react";
+import { supabase } from "@/lib/supabase";
+import { useNavigate } from "react-router-dom";
 
 export default function PDFMapper() {
   const containerRef = usePdfStore((state) => state.containerRef);
-  const pdfFields = usePdfStore((state) => state.pdfFields); // original PDF fields
-  console.log("hello from PDFMapper:", pdfFields);
+  const pdfFields = usePdfStore((state) => state.pdfFields);
+  // get the scale from pdfstore here
+  const scale = usePdfStore((state) => state.scale);
 
-  //   here are the modal states
+  // const openModal = useModalStore((state) => state.openModal);
+  const { setNewActivePDFField } = useModalStore();
+
+  const navigate = useNavigate();
+
   const [isMapping, setIsMapping] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedFieldName, setSelectedFieldName] = useState("");
-  //  modal states
+  const [mappingSaved, setMappingSaved] = useState(false);
+  const [newMappingId, setNewMappingId] = useState(null);
 
-  //  field name given to modal
   const handleFieldClick = useCallback(
     (fieldName) => {
       if (!isMapping) return;
-      setSelectedFieldName(fieldName);
-      setIsModalOpen(true);
+      // Open modal with the clicked original field
+      console.log("PDFMapper - opening modal with fieldName:", fieldName);
+      // openModal("single", [fieldName]);
+      // I removed the "single" mode argument here to move the mode to modal itself
+      // openModal([fieldName]);
+      setNewActivePDFField(fieldName);
     },
-    [isMapping]
+    [isMapping, setNewActivePDFField]
   );
 
   // handle click on PDF page
@@ -34,7 +44,6 @@ export default function PDFMapper() {
 
       // Convert canvas coordinates back to PDF coordinates
       // The canvas is scaled by 1.5, so divide by scale factor
-      const scale = 1.5;
       const pdfX = x / scale;
       const pdfY = y / scale;
 
@@ -43,20 +52,20 @@ export default function PDFMapper() {
       const pageHeight = canvas.height / scale;
       const adjustedY = pageHeight - pdfY;
 
-      console.log("Click at canvas coords:", x, y);
-      console.log("Click at PDF coords:", pdfX, adjustedY);
-      console.log("All fields:", pdfFields);
+      // console.log("Click at canvas coords:", x, y);
+      // console.log("Click at PDF coords:", pdfX, adjustedY);
+      // console.log("All fields:", pdfFields);
 
       // Find the field at this click
       const clickedField = pdfFields.find((f) => {
-        console.log(`Checking field ${f.name}:`, {
-          clickX: pdfX,
-          fieldX: f.rect.x,
-          fieldXEnd: f.rect.x + f.rect.width,
-          clickY: adjustedY,
-          fieldY: f.rect.y,
-          fieldYEnd: f.rect.y + f.rect.height,
-        });
+        // console.log(`Checking field ${f.name}:`, {
+        //   clickX: pdfX,
+        //   fieldX: f.rect.x,
+        //   fieldXEnd: f.rect.x + f.rect.width,
+        //   clickY: adjustedY,
+        //   fieldY: f.rect.y,
+        //   fieldYEnd: f.rect.y + f.rect.height,
+        // });
         return (
           pdfX >= f.rect.x &&
           pdfX <= f.rect.x + f.rect.width &&
@@ -67,12 +76,12 @@ export default function PDFMapper() {
 
       if (clickedField) {
         handleFieldClick(clickedField.name);
-        console.log("Clicked field:", clickedField);
+        // console.log("Clicked field:", clickedField);
       } else {
         alert("No PDF field detected here");
       }
     },
-    [pdfFields, handleFieldClick]
+    [pdfFields, handleFieldClick, scale]
   );
 
   // Attach listeners function - moved inside useEffect to avoid dependency issues
@@ -86,12 +95,14 @@ export default function PDFMapper() {
     if (isMapping) {
       document.body.style.cursor = "pointer";
       canvases.forEach((canvas) => {
-        canvas.addEventListener("click", handleClick);
+        canvas.addEventListener("click", handleClick, { once: false });
+        canvas.style.cursor = "crosshair";
       });
     } else {
       document.body.style.cursor = "default";
       canvases.forEach((canvas) => {
         canvas.removeEventListener("click", handleClick);
+        canvas.style.cursor = "auto";
       });
     }
 
@@ -107,9 +118,53 @@ export default function PDFMapper() {
   //   cursor changes:
   const handleToggleMapping = () => {
     setIsMapping((prev) => !prev);
-    // Close modal when stopping mapping
-    setIsModalOpen(false);
   };
+
+  // save all of the mappings to supabase
+  const saveAllMappings = async () => {
+    const fieldMap = usePdfStore.getState().fieldMap;
+    const pdfPath = usePdfStore.getState().pdfPath;
+
+    if (!pdfPath) {
+      alert("No PDF is loaded — cannot save mappings.");
+      return;
+    }
+
+    if (!fieldMap || fieldMap.length === 0) {
+      alert("No mappings to save.");
+      return;
+    }
+
+    console.log("Saving to Supabase:", { pdfPath, fieldMap });
+
+    const { data, error } = await supabase
+      .from("pdf_mappings")
+      .insert([
+        {
+          pdf_path: pdfPath, // Changed from pdf_url to pdf_path
+          mappings: fieldMap, // Changed from mappings to field_mappings
+        },
+      ])
+      .select("*")
+      .single();
+
+    if (error) {
+      console.error("Supabase error:", error);
+      alert(`Failed to save mappings: ${error.message}`);
+      return;
+    }
+
+    // Success
+    setMappingSaved(true);
+    setNewMappingId(data.id);
+    alert("Mappings saved successfully!");
+  };
+
+  // checking the fields here after mapping:
+  const fieldMap = usePdfStore((state) => state.fieldMap);
+  useEffect(() => {
+    console.log("Current fieldMap in store log from PDFMapper:", fieldMap);
+  }, [fieldMap]); // This will log whenever fieldMap changes
 
   return (
     <div className="p-4">
@@ -122,26 +177,28 @@ export default function PDFMapper() {
         {isMapping ? "Stop Mapping" : "Enable Mapping"}
       </Button>
 
-      {/* Modal */}
-      <MappingModal
-        open={isModalOpen}
-        onOpenChange={setIsModalOpen}
-        fieldName={selectedFieldName}
+      {/* save all mapings to supabase */}
+      <Button
+        className="mt-4 ml-4"
+        onClick={saveAllMappings}
+        disabled={mappingSaved} // disable after save
       >
-        {/* You can add your input or buttons here */}
-        <div className="flex flex-col gap-3">
-          <input
-            type="text"
-            className="border rounded px-3 py-2"
-            placeholder="Enter new field name"
-          />
-          <Button>Save Mapping</Button>
-        </div>
-      </MappingModal>
+        {mappingSaved ? "Saved" : "Save All Mappings"}
+      </Button>
 
-      {/* TODO: PDF Canvas goes here */}
-      {/* Example connection: */}
-      {/* onClick={() => handleFieldClick(field.name)} */}
+      {/* next button */}
+      {mappingSaved && (
+        <Button
+          className="mt-4 ml-4"
+          variant="default"
+          onClick={() => navigate(`/form-builder/${newMappingId}`)}
+        >
+          Next ➜
+        </Button>
+      )}
+
+      {/* Modal, let me render it next to the pdf as a permanent side panel*/}
+      {/* <MappingModal /> */}
     </div>
   );
 }

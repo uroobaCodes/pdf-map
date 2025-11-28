@@ -4,6 +4,7 @@ import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf";
 import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.min?url";
 import { PDFDocument } from "pdf-lib";
 import { usePdfStore } from "@/store/PDFStore";
+import { supabase } from "@/lib/supabase";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -14,19 +15,61 @@ export default function PDFUploader() {
   const setContainerRef = usePdfStore((state) => state.setContainerRef);
   const setPdfFields = usePdfStore((state) => state.setPdfFields);
 
+  // get the scale from pdfstore here
+  const scale = usePdfStore((state) => state.scale);
+
   useEffect(() => {
     setContainerRef(containerRef);
-  }, []);
+  }, [containerRef, setContainerRef]);
 
+  // storing pdf in supabase (trying) and then using arraybuffer to render and extract fields
+  // handleFileChange
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setFileName(file.name);
     const arrayBuffer = await file.arrayBuffer();
+
+    // --- Upload to Supabase private bucket ---
+    const { data, error } = await supabase.storage
+      .from("client-pdfs")
+      .upload(`private/${file.name}`, file, { upsert: true });
+
+    if (error) {
+      console.error("Supabase upload error:", error);
+      alert("Failed to upload PDF");
+      return;
+    }
+
+    const pdfPath = data.path;
+    usePdfStore.getState().setPdfPath(pdfPath);
+
+    // --- Generate signed URL to render PDF ---
+    const { data: signedData, error: signedError } = await supabase.storage
+      .from("client-pdfs")
+      .createSignedUrl(pdfPath, 24 * 60 * 60); // 86400 seconds = 24 hours.
+
+    if (signedError) {
+      console.error("Error creating signed URL:", signedError);
+      alert("Failed to generate PDF URL");
+      return;
+    }
+
+    usePdfStore.getState().setSignedPdfUrl(signedData.signedUrl);
+
+    console.log(
+      "PDF uploaded. Path:",
+      pdfPath,
+      "Signed URL:",
+      signedData.signedUrl
+    );
+
+    // --- Render PDF in canvas ---
     renderPdf(arrayBuffer);
     await extractPdfFields(arrayBuffer);
   };
+  // handle file change ends here
 
   const renderPdf = async (pdfBytes) => {
     const pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes }).promise;
@@ -35,7 +78,6 @@ export default function PDFUploader() {
 
     for (let i = 1; i <= pdfDoc.numPages; i++) {
       const page = await pdfDoc.getPage(i);
-      const scale = 1.5;
       const viewport = page.getViewport({ scale });
 
       const canvas = document.createElement("canvas");
@@ -97,7 +139,7 @@ export default function PDFUploader() {
 
       <div
         ref={containerRef}
-        className="w-6xl h-[500px] border border-gray-200 rounded-md overflow-auto flex flex-col items-center gap-4 p-4"
+        className="w-[800px] h-[500px] border border-gray-200 rounded-md overflow-auto flex flex-col items-center gap-4 p-4"
       >
         <p className="text-center text-gray-400">PDF pages will appear here</p>
       </div>

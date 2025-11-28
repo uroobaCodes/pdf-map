@@ -1,30 +1,46 @@
+// src/stores/pdfStore.js
 import { create } from "zustand";
 
-export const usePdfStore = create((set, get) => ({
-  containerRef: null, // ref to the PDF container
+export const usePdfStore = create((set) => ({
+  // scale
+  scale: 1.3,
+
+  containerRef: null,
   setContainerRef: (ref) => set({ containerRef: ref }),
 
-  pdfFields: [], // extracted fields from PDF
+  // these are the pdf fields we give to our side panel when we click the fields during mapping
+  // not field+custom but just the field from the pdf
+  pdfFields: [],
+  // we set these fields in uploader
   setPdfFields: (fields) => set({ pdfFields: fields }),
 
-  fieldMap: [], // array of mappings: { original: "f2553NameCheck", custom: "business-name" }
+  // we are using fieldMap in PDFMapper (saveAllMappings function)
+  // to get all the fields and save to supabase
+  fieldMap: [],
+  // need addMapping and other functions according to new data structure
+  addMapping: (mappingObject) =>
+    set((state) => ({
+      fieldMap: [...state.fieldMap, mappingObject],
+    })),
 
-  // single function to add or update a mapping
-  setFieldMapping: (original, custom) =>
+  updateMapping: (index, mappingObject) =>
     set((state) => {
-      const exists = state.fieldMap.find((m) => m.original === original);
-
-      // if mapping exists, replace it; otherwise, add new
-      const newFieldMap = exists
-        ? state.fieldMap.map((m) =>
-            m.original === original ? { original, custom } : m
-          )
-        : [...state.fieldMap, { original, custom }];
-
-      return { fieldMap: newFieldMap };
+      const updated = [...state.fieldMap];
+      updated[index] = mappingObject;
+      return { fieldMap: updated };
     }),
 
-  // optional helper to get mapping quickly in modal
-  getCustomName: (original) =>
-    get().fieldMap.find((m) => m.original === original)?.custom || "",
+  deleteMapping: (index) =>
+    set((state) => ({
+      fieldMap: state.fieldMap.filter((_, i) => i !== index),
+    })),
+
+  resetMappings: () => set({ fieldMap: [] }),
+  // mappings above
+
+  pdfPath: "",
+  setPdfPath: (path) => set({ pdfPath: path }),
+
+  signedPdfUrl: "",
+  setSignedPdfUrl: (url) => set({ signedPdfUrl: url }),
 }));
